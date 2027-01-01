@@ -49,3 +49,20 @@ def create_device(data: DeviceIn):
     sql = "INSERT INTO devices (name, ip, type) VALUES (?, ?, ?) RETURNING *"
     rows = query(sql, (data.name, str(data.ip), data.type))
     return rows[0]
+
+
+@app.put("/devices/{device_id}")
+def update_device(device_id: int, data: DeviceIn):
+    sql = "UPDATE devices SET name = ?, ip = ?, type = ? WHERE id = ? RETURNING *"
+    rows = query(sql, (data.name, str(data.ip), data.type, device_id))
+    if not rows:
+        raise HTTPException(status_code=404, detail="Device not found")
+    return rows[0]
+
+
+@app.delete("/devices/{device_id}")
+def delete_device(device_id: int):
+    rows = query("DELETE FROM devices WHERE id = ? RETURNING *", (device_id,))
+    if not rows:
+        raise HTTPException(status_code=404, detail="Device not found")
+    return rows[0]
