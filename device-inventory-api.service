@@ -1,0 +1,12 @@
+[Unit]
+Description=Device Inventory API
+After=network.target
+
+[Service]
+User=roffy
+WorkingDirectory=/home/roffy/device-inventory-api
+ExecStart=/home/roffy/device-inventory-api/.venv/bin/fastapi run main.py --host 127.0.0.1 --port 8000
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
