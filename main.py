@@ -1,21 +1,29 @@
+import sqlite3
+from contextlib import closing
 from ipaddress import IPv4Address
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+DB_FILE = "inventory.db"
 app = FastAPI(title="Device Inventory API")
-
-devices = [
-    {"id": 1, "name": "CCR-Core-01", "ip": "10.10.0.1", "type": "CCR"},
-    {"id": 2, "name": "OLT-Lab-01", "ip": "10.10.0.2", "type": "OLT"},
-    {"id": 3, "name": "CRS-Dist-01", "ip": "10.10.0.3", "type": "CRS"},
-]
 
 
 class DeviceIn(BaseModel):
     name: str
     ip: IPv4Address
     type: str
+
+
+def query(sql, params=()):
+    with closing(sqlite3.connect(DB_FILE)) as conn:
+        conn.row_factory = sqlite3.Row
+        with conn:
+            rows = conn.execute(sql, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+query("CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY, name TEXT, ip TEXT, type TEXT)")
 
 
 @app.get("/health")
@@ -25,19 +33,19 @@ def health():
 
 @app.get("/devices")
 def list_devices():
-    return devices
+    return query("SELECT * FROM devices")
 
 
 @app.get("/devices/{device_id}")
 def get_device(device_id: int):
-    for device in devices:
-        if device["id"] == device_id:
-            return device
-    raise HTTPException(status_code=404, detail="Device not found")
+    rows = query("SELECT * FROM devices WHERE id = ?", (device_id,))
+    if not rows:
+        raise HTTPException(status_code=404, detail="Device not found")
+    return rows[0]
 
 
 @app.post("/devices", status_code=201)
 def create_device(data: DeviceIn):
-    device = {"id": len(devices) + 1, **data.model_dump(mode="json")}
-    devices.append(device)
-    return device
+    sql = "INSERT INTO devices (name, ip, type) VALUES (?, ?, ?) RETURNING *"
+    rows = query(sql, (data.name, str(data.ip), data.type))
+    return rows[0]
